@@ -1,46 +1,126 @@
 
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
-    <title>How the Internet Works</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Internet: Behind the Screen</title>
     <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-
     <main class="computer">
-
         <section class="monitor">
-
             <div class="screen" id="screen">
-                <div class="screen-placeholder">
-                    <h1>Internet</h1>
-                    <p>Behind the Screen</p>
-                </div>
-            </div>
+                <header class="intro">
+                    <p class="eyebrow">Learn how the internet processes data></p>
+                    <h1>The Internet</h1>
+                    <p class="subtitle">Behind the Screen</p>
+                    <p class="intro-text">
+                        Every time you open a website, send a message or watch a video,
+                        information travels through a huge network. Scroll down to see
+                        what happens behind the screen.
+                    </p>
+                    <p class="scroll-hint">Scroll down</p>
+                </header>
 
+                <section class="explore-section">
+                    <p class="eyebrow">1. Your device</p>
+                    <h2>It starts with you</h2>
+                    <p>
+                        When you open a website, your device creates a request.
+                        That request is broken into small pieces of data called packets.
+                    </p>
+                    <button class="node" data-info="device" aria-label="Learn about your device">💻</button>
+                    <p class="node-hint">Click the computer to explore.</p>
+                    <p class="node-info" id="device-info">Your device is where the request begins.</p>
+                </section>
+
+                <section class="explore-section">
+                    <p class="eyebrow">2. Your router</p>
+                    <h2>Your local connection</h2>
+                    <p>
+                        Your router connects your device to your home or school network.
+                        It helps send your data towards its destination.
+                    </p>
+                    <button class="node" data-info="router" aria-label="Learn about the router">📡</button>
+                    <p class="node-hint">Click the router to explore.</p>
+                    <p class="node-info" id="router-info">Your router forwards data to the wider network.</p>
+                </section>
+
+                <section class="explore-section">
+                    <p class="eyebrow">3. Your internet provider</p>
+                    <h2>Connecting networks</h2>
+                    <p>
+                        Your Internet Service Provider (ISP) connects your local
+                        network to other networks around the world.
+                    </p>
+                    <button class="node" data-info="isp" aria-label="Learn about your ISP">🌐</button>
+                    <p class="node-hint">Click the globe to explore.</p>
+                    <p class="node-info" id="isp-info">Your ISP helps your data travel beyond your local network.</p>
+                </section>
+
+                <section class="explore-section">
+                    <p class="eyebrow">4. The server</p>
+                    <h2>Finding what you asked for</h2>
+                    <p>
+                        A server is a computer that stores websites and other online
+                        content. It receives your request and sends the information back.
+                    </p>
+                    <button class="node" data-info="server" aria-label="Learn about the server">🖥️</button>
+                    <p class="node-hint">Click the server to explore.</p>
+                    <p class="node-info" id="server-info">The server sends the requested information back to you.</p>
+                </section>
+
+                <section class="explore-section experiment">
+                    <p class="eyebrow">5. Experiment</p>
+                    <h2>Watch data travel</h2>
+                    <p>
+                        Send a packet through this simplified network. Change the
+                        speed using the slider and watch how the packet moves.
+                    </p>
+
+                    <div class="network" id="network">
+                        <div class="network-node">YOUR DEVICE</div>
+                        <div class="network-line"></div>
+                        <div class="network-node">ROUTER</div>
+                        <div class="network-line"></div>
+                        <div class="network-node">SERVER</div>
+                        <div class="packet" id="packet"></div>
+                    </div>
+
+                    <div class="experiment-controls">
+                        <button id="send" type="button">Send Data</button>
+                        <button id="reset" type="button">Reset</button>
+                    </div>
+
+                    <label class="speed-control" for="speed">
+                        Network speed: <span id="speed-value">3</span>
+                        <input type="range" id="speed" min="1" max="5" value="3">
+                    </label>
+
+                    <p class="experiment-info" id="experiment-info" aria-live="polite">
+                        Ready. Press Send Data to begin.
+                    </p>
+                </section>
+
+                <footer class="page-footer">
+                    <p>Keep scrolling. Keep exploring.</p>
+                </footer>
+            </div>
         </section>
 
         <aside class="control-panel" id="controlPanel">
-
-            <button class="mini-button button-one"
-                    aria-label="Power button">
-                <img src="assets/minibuttontwos.png">
+            <button class="mini-button button-one" id="brightness-button" type="button" aria-label="Toggle screen brightness">
+                <img src="assets/minibuttontwos.png" alt="">
             </button>
-
-            <button class="mini-button button-two"
-                    aria-label="Secondary button">
-                <img src="assets/minibuttontwos.png">
+            <button class="mini-button button-two" id="theme-button" type="button" aria-label="Toggle screen theme">
+                <img src="assets/minibuttontwos.png" alt="">
             </button>
-
-            <button class="internet-roller"
-                    aria-label="Internet connection roller">
-                <img src="assets/roller1.png">
+            <button class="internet-roller" type="button" aria-label="Adjust internet signal strength">
+                <img src="assets/roller1.png" alt="">
             </button>
-
         </aside>
-
     </main>
     <script src="script.js"></script>
-
 </body>
 </html>
