@@ -1,546 +1,370 @@
-const message = document.getElementById("message");
-const packetSize = document.getElementById("packet-size");
-const packetSizeValue = document.getElementById("packet-size-value");
-const packetStream = document.getElementById("packet-stream");
-const packetCount = document.getElementById("packet-count");
-const packetStatus = document.getElementById("packet-status");
+const $ = id => document.getElementById(id);
+const screen = $("screen");
+const roller = document.querySelector(".internet-roller");
+const rollerImage = roller.querySelector("img");
 
-packetSize.addEventListener("input", () => {
-    packetSizeValue.textContent = packetSize.value;
+let signal = 100;
+let wall = false;
+let rotation = 0;
+let dragging = false;
+let previousAngle = 0;
+
+function updateSignal(value) {
+    signal = Math.max(0, Math.min(100, value));
+    const actual = Math.max(0, signal - (wall ? 35 : 0));
+
+    $("signal-slider").value = signal;
+    $("signal-value").textContent = actual + "%";
+    $("wifi-waves").style.opacity = actual / 100;
+    $("wifi-waves").style.transform = `scale(${0.5 + actual / 100})`;
+
+    screen.classList.toggle("offline", actual <= 1);
+    document.querySelector(".wifi").classList.toggle("wifi-weak", actual < 35);
+
+    $("wifi-status").textContent = actual >= 70
+        ? "Your Wi-Fi signal is strong."
+        : actual >= 35
+            ? "Your signal is getting weaker."
+            : actual > 0
+                ? "Your connection is weak."
+                : "No signal. You're offline.";
+
+    window.internetSignal = actual / 100;
+    document.dispatchEvent(new CustomEvent("internet-signal-change", {
+        detail: { level: actual / 100 }
+    }));
+}
+
+$("signal-slider").addEventListener("input", e => {
+    updateSignal(Number(e.target.value));
+    rotation = (1 - signal / 100) * 720;
+    rollerImage.style.transform = `rotate(${rotation}deg)`;
 });
 
-document.getElementById("split-message").addEventListener("click", () => {
-    const value = message.value.trim();
-    const size = Number(packetSize.value);
+$("toggle-obstacle").addEventListener("click", e => {
+    wall = !wall;
+    $("wifi-wall").classList.toggle("show", wall);
+    e.currentTarget.textContent = wall ? "Remove the wall" : "Add a wall";
+    updateSignal(signal);
+});
 
-    if (!value) {
-        packetStatus.textContent = "Enter a message first!";
+$("boost-signal").addEventListener("click", () => {
+    wall = false;
+    $("wifi-wall").classList.remove("show");
+    $("toggle-obstacle").textContent = "Add a wall";
+    updateSignal(100);
+    rotation = 0;
+    rollerImage.style.transform = "rotate(0deg)";
+});
+
+function pointerAngle(e) {
+    const rect = roller.getBoundingClientRect();
+    return Math.atan2(
+        e.clientY - rect.top - rect.height / 2,
+        e.clientX - rect.left - rect.width / 2
+    ) * 180 / Math.PI;
+}
+
+function turnRoller(value) {
+    rotation = Math.max(0, Math.min(720, value));
+    rollerImage.style.transform = `rotate(${rotation}deg)`;
+    updateSignal(100 - rotation / 720 * 100);
+}
+
+roller.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    dragging = true;
+    previousAngle = pointerAngle(e);
+    roller.setPointerCapture(e.pointerId);
+});
+
+roller.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    let difference = pointerAngle(e) - previousAngle;
+    if (difference > 180) difference -= 360;
+    if (difference < -180) difference += 360;
+    previousAngle = pointerAngle(e);
+    turnRoller(rotation + difference);
+});
+
+function stopDragging(e) {
+    dragging = false;
+    if (roller.hasPointerCapture(e.pointerId)) roller.releasePointerCapture(e.pointerId);
+}
+
+roller.addEventListener("pointerup", stopDragging);
+roller.addEventListener("pointercancel", stopDragging);
+roller.addEventListener("wheel", e => {
+    e.preventDefault();
+    turnRoller(rotation + Math.sign(e.deltaY) * 12);
+}, { passive: false });
+
+roller.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowRight") turnRoller(rotation + 12);
+    if (e.key === "ArrowUp" || e.key === "ArrowLeft") turnRoller(rotation - 12);
+});
+
+$("packet-size").addEventListener("input", e => {
+    $("packet-size-value").textContent = e.target.value;
+});
+
+$("split-message").addEventListener("click", () => {
+    const value = $("message").value;
+    const size = Number($("packet-size").value);
+    const stream = $("packet-stream");
+    stream.replaceChildren();
+
+    if (!value.trim()) {
+        $("packet-status").textContent = "Type a message first.";
         return;
     }
 
-    packetStream.innerHTML = "";
-
     const packets = [];
-
     for (let i = 0; i < value.length; i += size) {
         packets.push(value.slice(i, i + size));
     }
 
-    packets.forEach((part, index) => {
-        const packet = document.createElement("span");
-        packet.className = "packet";
-        packet.textContent = part;
-        packet.style.animationDelay = `${index * 0.08}s`;
-        packetStream.appendChild(packet);
+    packets.forEach(part => {
+        const item = document.createElement("span");
+        item.className = "packet";
+        item.textContent = part;
+        stream.appendChild(item);
     });
 
-    packetCount.textContent = `${packets.length} packets created.`;
-    packetStatus.textContent = "Your message has been split into packets";
+    $("packet-count").textContent = `${packets.length} packets created.`;
+    $("packet-status").textContent = "Your message has been split into packets.";
 });
 
-document.getElementById("reset-packets").addEventListener("click", () => {
-    packetStream.textContent = "Your packets will appear here.";
-    packetCount.textContent = "No packets created yet";
-    packetStatus.textContent = "Enter a message and split it into packets.";
-    message.value = "HELLO INTERNET!";
-});
-
-const signalSlider = document.getElementById("signal-slider");
-const signalValue = document.getElementById("signal-value");
-const wifiWall = document.getElementById("wifi-wall");
-const wifiWaves = document.getElementById("wifi-waves");
-const wifiStatus = document.getElementById("wifi-status");
-const wifi = document.querySelector(".wifi");
-
-let wallActive = false;
-let baseSignal = 100;
-
-function updateSignal(value) {
-    baseSignal = Math.max(0, Math.min(100, value));
-
-    const actualSignal = Math.max(
-        0,
-        baseSignal - (wallActive ? 35 : 0)
-    );
-
-    signalSlider.value = baseSignal;
-    signalValue.textContent = `${actualSignal}%`;
-
-    window.internetSignal = actualSignal / 100;
-
-    wifiWaves.style.opacity = actualSignal / 100;
-    wifiWaves.style.transform = `scale(${0.5 + actualSignal / 100})`;
-
-    wifi.classList.toggle("wifi-weak", actualSignal < 40);
-
-    if (actualSignal >= 70) {
-        wifiStatus.textContent = "Your Wi-Fi signal is strong";
-    } else if (actualSignal >= 35) {
-        wifiStatus.textContent = "Your signal is getting weaker.";
-    } else {
-        wifiStatus.textContent = "⚠️ Your connection is very weak!";
-    }
-
-    document.dispatchEvent(
-        new CustomEvent("internet-signal-change", {
-            detail: { level: actualSignal / 100 }
-        })
-    );
-}
-
-signalSlider.addEventListener("input", () => {
-    updateSignal(Number(signalSlider.value));
-});
-
-document.getElementById("toggle-obstacle").addEventListener("click", () => {
-    wallActive = !wallActive;
-    wifiWall.classList.toggle("show", wallActive);
-
-    document.getElementById("toggle-obstacle").textContent =
-        wallActive ? "Remove the wall" : "Add a wall";
-
-    updateSignal(baseSignal);
-});
-
-document.getElementById("boost-signal").addEventListener("click", () => {
-    updateSignal(100);
-    wifiStatus.textContent = "⚡ Signal boosted to maximum!";
-});
-
-const roller = document.querySelector(".internet-roller");
-const rollerImage = roller.querySelector("img");
-
-let rollerDragging = false;
-let rollerStartY = 0;
-let rollerRotation = 0;
-
-roller.addEventListener("pointerdown", event => {
-    rollerDragging = true;
-    rollerStartY = event.clientY;
-    roller.setPointerCapture(event.pointerId);
-});
-
-roller.addEventListener("pointermove", event => {
-    if (!rollerDragging) return;
-
-    const movement = rollerStartY - event.clientY;
-    rollerStartY = event.clientY;
-
-    rollerRotation += movement * 2;
-    rollerImage.style.transform = `rotate(${rollerRotation}deg)`;
-
-    const nextSignal = Math.max(
-        0,
-        Math.min(100, baseSignal + movement * 1.5)
-    );
-
-    updateSignal(nextSignal);
-});
-
-roller.addEventListener("pointerup", () => {
-    rollerDragging = false;
-});
-
-roller.addEventListener("pointercancel", () => {
-    rollerDragging = false;
+$("reset-packets").addEventListener("click", () => {
+    $("message").value = "HELLO INTERNET!";
+    $("packet-stream").textContent = "Your packets will appear here.";
+    $("packet-count").textContent = "No packets created yet.";
+    $("packet-status").textContent = "Enter a message and split it into packets.";
 });
 
 let selectedRoute = "a";
+let routeTimer;
 
-document.querySelectorAll("[data-route]").forEach(button => {
+document.querySelectorAll(".route-choice").forEach(button => {
     button.addEventListener("click", () => {
         selectedRoute = button.dataset.route;
-
-        document.querySelectorAll("[data-route]").forEach(item => {
-            item.classList.toggle(
-                "selected",
-                item.dataset.route === selectedRoute
-            );
+        document.querySelectorAll(".route-choice").forEach(item => {
+            item.classList.toggle("selected", item === button);
         });
-
-        document.getElementById("route-result").textContent =
-            `Route ${selectedRoute.toUpperCase()} selected. Ready to send`;
+        $("route-result").textContent = `Route ${selectedRoute.toUpperCase()} selected.`;
     });
 });
 
-const routeTimes = {
-    a: 40,
-    b: 120,
-    c: 80
-};
-
-document.getElementById("send-route").addEventListener("click", () => {
-    const packet = document.getElementById("route-packet");
-    const result = document.getElementById("route-result");
+$("send-route").addEventListener("click", () => {
+    clearTimeout(routeTimer);
+    const packet = $("route-packet");
+    const times = { a: 40, b: 120, c: 80 };
 
     packet.style.display = "block";
+    packet.textContent = "📦";
     packet.style.transition = "none";
-    packet.style.left = "10%";
-    packet.style.top = selectedRoute === "a" ? "15%" :
-        selectedRoute === "b" ? "45%" : "75%";
+    packet.style.transform = "translateX(0)";
+    void packet.offsetWidth;
+    packet.style.transition = `transform ${times[selectedRoute] * 5}ms linear`;
+    packet.style.transform = "translateX(180px)";
 
-    packet.offsetHeight;
-
-    packet.style.transition =
-        `left ${routeTimes[selectedRoute] / 100}s linear`;
-
-    packet.style.left = "85%";
-
-    result.textContent =
-        `📦 Packet travelling through route ${selectedRoute.toUpperCase()}...`;
-
-    setTimeout(() => {
-        result.textContent =
-            `✅ Packet arrived! Journey time: ${routeTimes[selectedRoute]} ms.`;
-        packet.style.display = "none";
-    }, routeTimes[selectedRoute] * 10);
+    $("route-result").textContent = `Packet sent using route ${selectedRoute.toUpperCase()} (${times[selectedRoute]} ms).`;
+    routeTimer = setTimeout(() => {
+        $("route-result").textContent = "Packet reached its destination.";
+    }, times[selectedRoute] * 5);
 });
 
-const domain = document.getElementById("domain");
-const dnsAnswer = document.getElementById("answer");
-const dnsProgress = document.getElementById("dns-progress");
-
-let dnsTimer;
-
-const demoAddresses = {
+const dnsAddresses = {
     "example.com": "93.184.216.34",
-    "google.com": "142.250.190.14",
+    "google.com": "142.250.72.14",
     "wikipedia.org": "208.80.154.224",
-    "youtube.com": "142.250.190.46",
+    "youtube.com": "142.250.72.206",
     "github.com": "140.82.112.4"
 };
 
-document.getElementById("lookup").addEventListener("click", () => {
-    clearTimeout(dnsTimer);
+$("lookup").addEventListener("click", () => {
+    const domain = $("domain").value.trim().toLowerCase();
+    const steps = ["dns-browser", "dns-resolver", "dns-server"];
 
-    const name = domain.value.trim().toLowerCase();
-    const steps = [
-        document.getElementById("dns-browser"),
-        document.getElementById("dns-resolver"),
-        document.getElementById("dns-server")
-    ];
+    steps.forEach(id => $(id).classList.remove("active"));
+    $("answer").textContent = "Looking up address...";
+    $("dns-progress").textContent = "Contacting the DNS resolver...";
 
-    if (!name) {
-        dnsAnswer.textContent = "Enter a website name first.";
-        return;
-    }
+    steps.forEach((id, index) => {
+        setTimeout(() => $(id).classList.add("active"), index * 450);
+    });
 
-    steps.forEach(step => step.classList.remove("active"));
-
-    dnsAnswer.textContent = "Starting DNS lookup...";
-    dnsProgress.textContent = "Contacting the browser...";
-
-    let currentStep = 0;
-
-    function nextStep() {
-        steps.forEach(step => step.classList.remove("active"));
-
-        if (currentStep < steps.length) {
-            steps[currentStep].classList.add("active");
-
-            const messages = [
-                "Browser requests an address...",
-                "DNS resolver searches for the IP...",
-                "The destination server is found!"
-            ];
-
-            dnsProgress.textContent = messages[currentStep];
-            currentStep++;
-
-            dnsTimer = setTimeout(nextStep, 900);
-            return;
-        }
-
-        const address = demoAddresses[name];
-
-        if (address) {
-            dnsAnswer.textContent =
-                `✅ ${name} resolves to ${address} in this demonstration.`;
-        } else {
-            dnsAnswer.textContent =
-                `🔎 No demo address is available for ${name}. Try example.com, google.com, youtube.com, wikipedia.org or github.com.`;
-        }
-
-        dnsProgress.textContent =
-            "This is a simulated lookup, not a live DNS query. If you wanna see a real live DNS query then search up, there are tons across the web.";
-    }
-
-    nextStep();
+    setTimeout(() => {
+        const address = dnsAddresses[domain];
+        $("answer").textContent = address
+            ? `${domain} → ${address}`
+            : "No saved demo result for that domain. Try example.com, google.com, wikipedia.org, youtube.com or github.com.";
+        $("dns-progress").textContent = "Demo lookup complete. These are example results, not a live DNS query.";
+    }, 1400);
 });
 
 let requests = 0;
 
-const requestCount = document.getElementById("request-count");
-const serverLoad = document.getElementById("server-load");
-const responseTime = document.getElementById("response-time");
-const loadFill = document.getElementById("load-fill");
-const serverMachine = document.getElementById("server-machine");
-const serverStatus = document.getElementById("server-status");
-
 function updateServer() {
-    const load = Math.min(100, requests / 2);
-    const response = 20 + requests * 3;
+    const load = Math.min(100, requests);
+    const response = 20 + load * 4;
 
-    requestCount.textContent = requests;
-    serverLoad.textContent = `${load}%`;
-    responseTime.textContent = `${response} ms`;
-    loadFill.style.width = `${load}%`;
+    $("request-count").textContent = requests;
+    $("server-load").textContent = load + "%";
+    $("load-fill").style.width = load + "%";
+    $("response-time").textContent = response + " ms";
+    $("server-machine").classList.toggle("overloaded", load >= 80);
 
-    serverMachine.classList.toggle("overloaded", load >= 80);
-
-    loadFill.style.background =
-        load >= 80 ? "#d95757" :
-        load >= 50 ? "#e8b84d" : "#65b77d";
-
-    if (load >= 80) {
-        serverStatus.textContent =
-            "🚨 Dang, Server overloaded! Requests are piling up.";
-    } else if (load >= 50) {
-        serverStatus.textContent =
-            "⚠️ The server is getting busy.";
-    } else {
-        serverStatus.textContent =
-            "The server is handling requests normally.";
-    }
+    $("server-status").textContent = load >= 100
+        ? "The server is overloaded!"
+        : load >= 80
+            ? "The server is struggling with all these requests."
+            : load >= 40
+                ? "The server is getting busy."
+                : "The server is handling requests.";
 }
 
-document.getElementById("add-requests").addEventListener("click", () => {
-    requests += 10;
+$("add-requests").addEventListener("click", () => {
+    requests = Math.min(100, requests + 10);
     updateServer();
 });
 
-document.getElementById("remove-requests").addEventListener("click", () => {
+$("remove-requests").addEventListener("click", () => {
     requests = Math.max(0, requests - 10);
     updateServer();
 });
 
-document.getElementById("reset-server").addEventListener("click", () => {
+$("reset-server").addEventListener("click", () => {
     requests = 0;
     updateServer();
 });
 
-let rebuildOrder = 1;
-let missingReceived = false;
-let rebuiltWords = [];
+let missingRequested = false;
+let rebuildOrder = [];
 
-const rebuildMessage = document.getElementById("rebuilt-message");
-const rebuildStatus = document.getElementById("rebuild-status");
-const rebuildPackets = document.querySelectorAll(".rebuild-packet");
+function resetRebuild() {
+    missingRequested = false;
+    rebuildOrder = [];
+    $("rebuilt-message").textContent = "_ _ _ _";
+    $("rebuild-status").textContent = "Click the packets in the correct order.";
 
-function updateRebuild() {
-    rebuildMessage.textContent =
-        rebuiltWords.length ? rebuiltWords.join(" ") : "_ _ _ _";
+    document.querySelectorAll(".rebuild-packet").forEach(button => {
+        button.disabled = button.dataset.order === "2";
+        button.classList.remove("selected");
+        button.textContent = button.dataset.order === "2" ? "MISSING" :
+            ({ 1: "HELLO", 3: "WORLD", 4: "!" })[button.dataset.order];
+    });
 }
 
-rebuildPackets.forEach(packet => {
-    packet.addEventListener("click", () => {
-        const order = Number(packet.dataset.order);
+$("request-packet").addEventListener("click", () => {
+    missingRequested = true;
+    const button = document.querySelector('[data-order="2"]');
+    button.disabled = false;
+    button.textContent = "INTERNET";
+    $("rebuild-status").textContent = "Missing packet received. Put them in order.";
+});
 
-        if (packet.disabled) return;
+document.querySelectorAll(".rebuild-packet").forEach(button => {
+    button.addEventListener("click", () => {
+        if (button.disabled) return;
 
-        if (order === 2 && !missingReceived) {
-            rebuildStatus.textContent =
-                "⚠️ This packet is missing. Request it first";
-            packet.classList.add("wrong");
+        const order = Number(button.dataset.order);
+        if (order === 2 && !missingRequested) return;
+
+        if (order !== rebuildOrder.length + 1) {
+            $("rebuild-status").textContent = "Not quite. Try the next packet in order.";
             return;
         }
 
-        if (order !== rebuildOrder) {
-            rebuildStatus.textContent =
-                "Wrong order bub, Try another packet.";
-            packet.classList.add("wrong");
+        rebuildOrder.push(button.textContent);
+        button.classList.add("selected");
+        button.disabled = true;
+        $("rebuilt-message").textContent = rebuildOrder.join(" ");
 
-            setTimeout(() => {
-                packet.classList.remove("wrong");
-            }, 500);
-
-            return;
-        }
-
-        const words = {
-            1: "HELLO",
-            2: "INTERNET",
-            3: "WORLD",
-            4: "!"
-        };
-
-        rebuiltWords.push(words[order]);
-        packet.disabled = true;
-        packet.classList.add("correct");
-
-        rebuildOrder++;
-        updateRebuild();
-
-        if (rebuildOrder > 4) {
-            rebuildStatus.textContent =
-                "W, Message successfully rebuilt";
-        } else {
-            rebuildStatus.textContent =
-                "Correct packet! Find the next one";
-        }
+        $("rebuild-status").textContent = rebuildOrder.length === 4
+            ? "Message successfully rebuilt!"
+            : "Correct! Find the next packet.";
     });
 });
 
-document.getElementById("request-packet").addEventListener("click", () => {
-    if (missingReceived) {
-        rebuildStatus.textContent = "You already received that packet!";
+$("reset-rebuild").addEventListener("click", resetRebuild);
+
+const journeySteps = [
+    ["journey-device", "Your device creates a request."],
+    ["journey-router", "Your router passes the request onwards."],
+    ["journey-isp", "Your ISP connects your network to others."],
+    ["journey-network", "The packets travel through the internet."],
+    ["journey-dns", "DNS helps find the server's address."],
+    ["journey-server", "The server receives the request and sends information back."]
+];
+
+let journeyIndex = -1;
+let journeyTimer = null;
+
+function showJourneyStep() {
+    journeySteps.forEach(([id]) => $(id).classList.remove("active"));
+
+    if (journeyIndex < 0) {
+        $("journey-explanation").textContent = "Ready to trace a request through the network.";
+        $("journey-status").textContent = "Waiting to begin.";
         return;
     }
 
-    missingReceived = true;
+    const [id, description] = journeySteps[journeyIndex];
+    $(id).classList.add("active");
+    $("journey-explanation").textContent = description;
+    $("journey-status").textContent = `Step ${journeyIndex + 1} of ${journeySteps.length}.`;
+    $("journey-packet").textContent = journeyIndex === 5 ? "📨" : "📦";
 
-    const missing = document.querySelector(".missing-packet");
-    missing.textContent = "INTERNET";
-    missing.classList.remove("missing-packet");
-
-    rebuildStatus.textContent =
-        "📨 Missing packet received! Now rebuild your message.";
-});
-
-document.getElementById("reset-rebuild").addEventListener("click", () => {
-    rebuildOrder = 1;
-    missingReceived = false;
-    rebuiltWords = [];
-
-    rebuildPackets.forEach(packet => {
-        packet.disabled = false;
-        packet.classList.remove("correct", "wrong");
-    });
-
-    const missing = document.querySelector(".rebuild-packet[data-order='2']");
-    missing.textContent = "MISSING";
-    missing.classList.add("missing-packet");
-
-    updateRebuild();
-    rebuildStatus.textContent =
-        "Click the packets in the correct order.";
-});
-
-const journeyIds = [
-    "journey-device",
-    "journey-router",
-    "journey-isp",
-    "journey-network",
-    "journey-dns",
-    "journey-server"
-];
-
-const journeyMessages = [
-    "💻 Your device creates a request and prepares the data.",
-    "📡 Your router connects your device to the local network.",
-    "🌐 Your ISP carries the request towards other networks.",
-    "🌍 Routers move your packets across the wider internet.",
-    "🔎 DNS helps find the server's IP address.",
-    "🖥️ The server receives the request and sends a response."
-];
-
-let journeyStep = -1;
-let journeyTimer = null;
-let journeyRunning = false;
-
-const journeyExplanation =
-    document.getElementById("journey-explanation");
-
-const journeyStatus =
-    document.getElementById("journey-status");
-
-const journeyPacket =
-    document.getElementById("journey-packet");
-
-function showJourneyStep() {
-    journeyIds.forEach((id, index) => {
-        const element = document.getElementById(id);
-
-        element.classList.toggle("active", index === journeyStep);
-        element.classList.toggle("done", index < journeyStep);
-    });
-
-    if (journeyStep >= 0 && journeyStep < journeyIds.length) {
-        journeyExplanation.textContent =
-            journeyMessages[journeyStep];
-
-        journeyPacket.style.display = "block";
-        journeyStatus.textContent =
-            `Journey step ${journeyStep + 1} of ${journeyIds.length}`;
-    }
-
-    if (journeyStep >= journeyIds.length) {
-        journeyPacket.style.display = "none";
-        journeyExplanation.textContent =
-            "Your request reached the server, The response can now travel back to your device.";
-        journeyStatus.textContent =
-            "Journey complete! You made it across the internet.";
-        stopJourney();
+    if (journeyIndex === journeySteps.length - 1) {
+        $("journey-status").textContent = "Journey complete!";
     }
 }
 
 function nextJourneyStep() {
-    if (journeyStep >= journeyIds.length) return;
-
-    journeyStep++;
-    showJourneyStep();
+    if (journeyIndex < journeySteps.length - 1) {
+        journeyIndex++;
+        showJourneyStep();
+    } else {
+        clearInterval(journeyTimer);
+        journeyTimer = null;
+    }
 }
 
-function stopJourney() {
+$("start-journey").addEventListener("click", () => {
+    clearInterval(journeyTimer);
+    if (journeyIndex >= journeySteps.length - 1) journeyIndex = -1;
+    nextJourneyStep();
+    journeyTimer = setInterval(() => {
+        if (journeyIndex >= journeySteps.length - 1) {
+            clearInterval(journeyTimer);
+            journeyTimer = null;
+        } else {
+            nextJourneyStep();
+        }
+    }, 1300);
+});
+
+$("pause-journey").addEventListener("click", () => {
     clearInterval(journeyTimer);
     journeyTimer = null;
-    journeyRunning = false;
-}
-
-function startJourney() {
-    if (journeyRunning) return;
-
-    if (journeyStep >= journeyIds.length) {
-        resetJourney();
-    }
-
-    journeyRunning = true;
-    journeyStatus.textContent = "Your packet is travelling...";
-
-    journeyTimer = setInterval(() => {
-        nextJourneyStep();
-    }, 1500);
-}
-
-function resetJourney() {
-    stopJourney();
-    journeyStep = -1;
-
-    journeyIds.forEach(id => {
-        const element = document.getElementById(id);
-        element.classList.remove("active", "done");
-    });
-
-    journeyPacket.style.display = "none";
-    journeyExplanation.textContent =
-        "Your device is ready. Start the journey to see what happens.";
-    journeyStatus.textContent = "Waiting to begin.";
-}
-
-document.getElementById("start-journey").addEventListener("click", () => {
-    if (journeyStep === -1) nextJourneyStep();
-    startJourney();
+    $("journey-status").textContent = "Journey paused.";
 });
 
-document.getElementById("pause-journey").addEventListener("click", () => {
-    if (journeyRunning) {
-        stopJourney();
-        journeyStatus.textContent = "⏸️ Journey paused.";
-    } else if (journeyStep >= 0 && journeyStep < journeyIds.length) {
-        startJourney();
-    }
-});
-
-document.getElementById("step-journey").addEventListener("click", () => {
-    stopJourney();
+$("step-journey").addEventListener("click", () => {
+    clearInterval(journeyTimer);
+    journeyTimer = null;
     nextJourneyStep();
 });
 
-document.getElementById("reset-journey").addEventListener("click", () => {
-    resetJourney();
+$("reset-journey").addEventListener("click", () => {
+    clearInterval(journeyTimer);
+    journeyTimer = null;
+    journeyIndex = -1;
+    $("journey-packet").textContent = "📦";
+    showJourneyStep();
 });
 
 updateSignal(100);
 updateServer();
-updateRebuild();
-resetJourney();
+resetRebuild();
