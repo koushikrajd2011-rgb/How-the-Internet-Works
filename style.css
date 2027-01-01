@@ -36,7 +36,6 @@ body { margin: 0; background: #a99c7d; font-family: 'DM Sans', sans-serif; color
 
 .section h2 { margin: 10px 0 22px; font-family: 'Space Grotesk', sans-serif; font-size: clamp(27px, 4vw, 42px); line-height: 1.15; letter-spacing: -1.5px; }
 .section > p:not(.number) { max-width: 850px; font-size: 16px; line-height: 1.85; }
-.number { margin: 0; color: #6846c9; font-size: 12px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
 
 .art { display: flex; align-items: center; justify-content: center; min-height: 180px; margin: 35px 0; padding: 25px; border: 2px solid #171717; background: #fff; box-shadow: 7px 7px #171717; }
 .pair { display: flex; align-items: center; justify-content: center; gap: 30px; font-size: 35px; }
